@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SoccerPredict Pro</title>
+<style>
+:root{--bg:#f6f7f9;--c:#fff;--t:#14181f;--m:#667085;--b:#e3e6ea;--a:#0b6b4f;--w:#b54708;--h:#0b6b4f;--d:#98a2b3;--x:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--c:#171c23;--t:#e8ebf0;--m:#98a2b3;--b:#2a313b;--a:#3ecf9a;--w:#f79009;--h:#3ecf9a;--d:#667085;--x:#6ea0ff}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{display:flex;gap:12px;align-items:center;padding:12px 20px;background:var(--c);border-bottom:1px solid var(--b);flex-wrap:wrap}
+h1{font-size:17px;margin:0 12px 0 0}nav{display:flex;gap:4px;flex-wrap:wrap}
+button{font:inherit;border:1px solid var(--b);background:var(--c);color:var(--t);border-radius:6px;padding:6px 11px;cursor:pointer}
+button.on,button.p{background:var(--a);color:#fff;border-color:var(--a)}main{padding:20px;max-width:1200px;margin:auto}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.k{background:var(--c);border:1px solid var(--b);border-radius:8px;padding:12px}.k b{display:block;font-size:22px}.k span,small,.m{color:var(--m)}
+.box{background:var(--c);border:1px solid var(--b);border-radius:8px;padding:14px;margin-bottom:16px;overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--b);vertical-align:top}th{color:var(--m);font-weight:500}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;min-width:120px;margin-bottom:2px}.bar i:nth-child(1){background:var(--h)}.bar i:nth-child(2){background:var(--d)}.bar i:nth-child(3){background:var(--x)}
+.tag{padding:1px 7px;border-radius:9px;border:1px solid var(--b);font-size:12px}.ok{color:var(--a)}.wn{color:var(--w)}pre{white-space:pre-wrap;margin:0}
+</style>
+<header><h1>SoccerPredict Pro</h1><nav id="nav"></nav><span id="st" class="m" style="margin-left:auto"></span></header><main id="v"></main>
+<script>
+const $=s=>document.querySelector(s),api=p=>fetch('/api/'+p).then(r=>r.json());
+let posting=false;
+const post=async(p,b)=>{if(posting)return{error:'operation in progress'};posting=true;try{const r=await fetch('/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});return await r.json()}finally{posting=false}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),pc=x=>x==null?'–':(x*100).toFixed(1)+'%',dt=s=>new Date(s).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+const bar=p=>`<div class="bar"><i style="width:${p.H*100}%"></i><i style="width:${p.D*100}%"></i><i style="width:${p.A*100}%"></i></div><small>H ${pc(p.H)} · D ${pc(p.D)} · A ${pc(p.A)}</small>`;
+const tbl=(h,rows)=>rows.length?`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`:'<span class="m">Nothing yet. Run ingestion from Operations.</span>';
+const vtag=v=>`<span class="tag ${v==='corroborated'?'ok':'wn'}">${v}</span>`;
+const V={
+ async Overview(){const[a,s]=await Promise.all([api('analytics'),api('status')]);
+  const k=(l,v)=>`<div class="k"><span>${l}</span><b>${v}</b></div>`;
+  return`<div class="g">${k('Predictions made',a.predicted)}${k('Withheld (insufficient evidence)',a.withheld)}${k('Settled & scored',a.settled)}${k('Accuracy',pc(a.accuracy))}${k('Brier score',a.brier?.toFixed(3)??'–')}${k('Log-loss (uniform = '+a.baselineLogloss.toFixed(3)+')',a.logloss?.toFixed(3)??'–')}</div>
+  <div class="box"><b>Calibration</b>${tbl(['Confidence bin','n','Mean predicted','Actual hit rate'],a.calibration.map(c=>[pc(c.bin)+'+',c.n,pc(c.predicted),pc(c.actual)]))}</div>
+  <div class="box"><b>By competition</b>${tbl(['Competition','n','Hit rate'],Object.entries(a.byComp).map(([c,q])=>[esc(c),q.n,pc(q.hit/q.n)]))}</div>
+  <p class="m">Predictions are probability estimates, not guarantees. Odds are never used as evidence.</p>`},
+ async Fixtures(){const f=await api('fixtures');return`<div class="box">${tbl(['Kickoff','Fixture','Competition','Sources','Prediction'],f.map(r=>{const p=r.prediction;
+  return[dt(r.kickoff),esc(r.home)+' v '+esc(r.away),esc(r.compName),vtag(r.verification)+'<br><small>'+Object.keys(r.sources).join(', ')+'</small>',
+  !p?'<span class="m">none</span>':p.status==='withheld'?'<span class="wn">Withheld</span><br><small>'+p.reasons.map(esc).join('; ')+'</small>':bar(p.probs)+(p.frozen?' <small>🔒</small>':'')]}))}</div>`},
+ async Predictions(){const p=await api('predictions');return`<div class="box">${tbl(['Kickoff','Fixture','Status','1X2 probabilities','Pick','Result'],p.map(x=>[dt(x.kickoff),esc(x.home)+' v '+esc(x.away),x.status+(x.frozen?' 🔒':''),x.probs?bar(x.probs):'<small>'+x.reasons.map(esc).join('; ')+'</small>',x.pick||'–',
+  x.settled?`${x.settled.hg}-${x.settled.ag} ${x.settled.correct===undefined?'':x.settled.correct?'<span class="ok">✓</span>':'✗'}`:x.dispute?'<span class="wn">disputed</span>':'–']))}</div>`},
+ async Teams(){const t=await api('teams');return`<div class="box">${tbl(['Team','Results','Qualifying','Goals for / against (weighted)','Pts','Form'],t.map(x=>[esc(x.name),x.n,x.qualifying?'<span class="ok">yes</span>':'<span class="wn">no</span>',x.gf+' / '+x.ga,x.points,x.form]))}</div>`},
+ async Learning(){const l=await api('learning');return`<div class="box"><b>Model weights v${l.version}</b> <span class="tag ${l.chainValid?'ok':'wn'}">history chain ${l.chainValid?'valid':'BROKEN'}</span><pre>${esc(JSON.stringify(l.model))}</pre></div>
+  <div class="box"><b>Snapshots</b>${tbl(['Version','Weights','At',''],l.snapshots.slice().reverse().map(s=>[s.version,esc(JSON.stringify(s.W)),dt(s.at),`<button onclick="rb(${s.version})">Roll back</button>`]))}</div>
+  <div class="box"><b>Immutable learning history</b>${tbl(['#','Type','Match','Outcome','Loss before → after','At'],l.history.map(e=>[e.seq,e.type,esc(e.predId||'to v'+e.to),e.outcome||'',e.lossBefore?e.lossBefore.toFixed(4)+' → '+e.lossAfter.toFixed(4):'',dt(e.at)]))}</div>`},
+ async Accumulators(){const a=await api('accumulators');return`<div class="box">${a.eligible?tbl(['Fixture','Pick','Probability'],a.legs.map(l=>[esc(l.home)+' v '+esc(l.away),l.pick,pc(l.probability)]))+`<p><b>Combined probability: ${pc(a.combinedProbability)}</b></p>`:`<span class="wn">No accumulator: ${esc(a.reason)}</span>`}<p class="m">Rules: ${esc(JSON.stringify(a.rules))}</p></div>`},
+ async Operations(){const s=await api('status'),b=(l,f,c)=>`<button class="${c||''}" onclick="op('${f}')">${l}</button>`,i=s.ingest||{},src=s.sources||{};
+  const cell=(stored,last)=>{const err=last&&last.errs&&last.errs.length?'<br><span class="wn">'+esc(last.errs.slice(0,4).join('; '))+'</span>':'';return (stored==null?'–':stored+' stored')+(last?' · last run '+last.n:'')+err};
+  const sp=src.sportapi||{},ep=src.espn||{};
+  return`<div class="box"><b>Controls</b><p>${b('Run full cycle','run','p')} ${b('Ingest','ingest')} ${b('Settle','settle')} ${b('Learn','learn')} ${b('Generate predictions','predict')}</p>
+  <p>${b('Lock all open predictions','freeze','')}<button onclick="op('freeze',{mode:'${s.halted?'resume':'halt'}'})">${s.halted?'Resume generation':'Halt generation'}</button></p>${s.operation?'<p class="wn">In progress: '+esc(s.operation.name)+' since '+dt(s.operation.startedAt)+'</p>':''}<pre id="out"></pre></div>
+  <div class="box"><b>Sources</b>${tbl(['Source','Status','Fixtures'],[['SportAPI.ai (primary)',s.sportapiConfigured?'configured':'<span class="wn">not configured — set SPORTAPI_BASE / SPORTAPI_KEY</span>',cell(sp.stored,i.sportapi)],['ESPN',esc((ep.leagues||s.espnLeagues||[]).join(', ')),cell(ep.stored,i.espn)]])}<p class="m">Last ingest: ${i.at?dt(i.at):'never'} · ${s.matches} fixtures stored</p></div>`}};
+const op=async(p,b)=>{if(p==='freeze'&&!b)b={mode:'lock'};const out=$('#out');if(out)out.textContent='Running…';let r=await post(p,b);
+  if(r&&r.error==='operation in progress'){if(out)out.textContent='Already running'+(r.operation?' ('+r.operation+')':'')+'. Waiting for it to finish…';
+    for(let i=0;i<80;i++){await new Promise(res=>setTimeout(res,3000));const s=await api('status');if(!s.operation){r={completedWhileWaiting:true,ingest:s.ingest,sources:s.sources};break}if(out)out.textContent='Still running '+(s.operation.name||'')+'…'}}
+  if(p==='ingest'||p==='run'){await show('Operations');const o=$('#out');if(o)o.textContent=JSON.stringify(r,null,1)}
+  else if(out)out.textContent=JSON.stringify(r,null,1)};
+const rb=async v=>{if(confirm('Roll back to v'+v+'?')){await post('rollback',{version:v});show('Learning')}};
+async function show(n){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.textContent===n));$('#v').innerHTML='Loading…';$('#v').innerHTML=await V[n]();
+ const s=await api('status');$('#st').textContent=`model v${s.model.version}${s.halted?' · generation halted':''}`}
+$('#nav').innerHTML=Object.keys(V).map(n=>`<button onclick="show('${n}')">${n}</button>`).join('');show('Overview');
+</script></html>
