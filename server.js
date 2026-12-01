@@ -9,7 +9,7 @@ const CFG={port:+E.PORT||3000,minEvidence:+E.MIN_EVIDENCE||6,halfLifeDays:90,pri
   learnNeedsCorroboration:E.LEARN_NEEDS_CORROBORATION==='1',
   acca:{minLegs:2,maxLegs:6,minLegProb:0.55,corroboratedOnly:true},
   espn:(E.ESPN_LEAGUES||'eng.1,esp.1,ger.1,ita.1,fra.1,rsa.1,uefa.champions').split(','),
-  sa:{base:(E.SPORTAPI_BASE||'https://sportapi.ai/api').trim().replace(/\/+$/,''),key:(E.SPORTAPI_KEY||'').trim().replace(/^["']|["']$/g,''),hdr:E.SPORTAPI_AUTH_HEADER||'X-Api-Key',scheme:E.SPORTAPI_AUTH_SCHEME??'',path:(E.SPORTAPI_FIXTURES_PATH||'/fixtures/date').replace(/\/+$/,''),map:JSON.parse(E.SPORTAPI_MAP||'{}'),concurrency:Math.max(1,Math.min(6,+E.SPORTAPI_CONCURRENCY||4))}};
+  sa:{base:(E.SPORTAPI_BASE||'https://sportapi.ai/api').trim().replace(/\/+$/,''),key:(E.SPORTAPI_AI_KEY||'').trim().replace(/^["']|["']$/g,''),hdr:E.SPORTAPI_AUTH_HEADER||'X-Api-Key',scheme:E.SPORTAPI_AUTH_SCHEME??'',path:(E.SPORTAPI_FIXTURES_PATH||'/fixtures/date').replace(/\/+$/,''),map:JSON.parse(E.SPORTAPI_MAP||'{}'),concurrency:Math.max(1,Math.min(6,+E.SPORTAPI_CONCURRENCY||4))}};
 
 // ---------- persistence (local JSON, atomic writes) ----------
 const f=n=>path.join(DATA,n+'.json');
@@ -60,7 +60,7 @@ function mapStatus(st){const s=String(st||'').toLowerCase();if(/^(ft|aet|pens|fi
 function fixtureList(j,listPath){if(Array.isArray(j))return j;if(!j||typeof j!=='object')return null;const picked=listPath?pick(j,listPath):null;if(Array.isArray(picked))return picked;if(Array.isArray(j.data))return j.data;if(Array.isArray(j.fixtures))return j.fixtures;if(Array.isArray(j.matches))return j.matches;return null}
 async function ingestSportAPI(signal){ // SportAPI.ai: GET /fixtures/date/{YYYY-MM-DD}, X-Api-Key. SPORTAPI_MAP overrides field paths.
   const s=CFG.sa,stored0=countSource('sportapi');
-  if(!s.base||!s.key)return{n:0,stored:stored0,errs:['SportAPI.ai not configured (set SPORTAPI_BASE and SPORTAPI_KEY)']};
+  if(!s.base||!s.key)return{n:0,stored:stored0,errs:['SportAPI.ai not configured (set SPORTAPI_BASE and SPORTAPI_AI_KEY)']};
   const M={list:'data',home:'home_team',away:'away_team',kickoff:'kickoff_utc',status:'status',hg:'home_score',ag:'away_score',comp:'league_id',compName:'league_name',id:'id',...s.map};
   const from=Date.parse(ymd(new Date(Date.now()-(CFG.histDays+1)*864e5))),to=Date.parse(ymd(new Date(Date.now()+(CFG.aheadDays+1)*864e5)));
   const days=[];for(let t=from;t<=to;t+=864e5)days.push(ymd(new Date(t)));

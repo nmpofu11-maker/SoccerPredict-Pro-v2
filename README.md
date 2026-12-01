@@ -9,7 +9,7 @@ Primary football data comes from [SportAPI.ai](https://sportapi.ai/docs). ESPN p
 | Variable | Purpose |
 | --- | --- |
 | `SPORTAPI_BASE` | Default `https://sportapi.ai/api` |
-| `SPORTAPI_KEY` | API key sent as `X-Api-Key` (required for SportAPI) |
+| `SPORTAPI_AI_KEY` | API key sent as `X-Api-Key` (required for SportAPI) |
 | `SPORTAPI_AUTH_HEADER` | Default `X-Api-Key` |
 | `SPORTAPI_AUTH_SCHEME` | Leave empty for an API key. Set `Bearer` only for a login token. |
 | `SPORTAPI_FIXTURES_PATH` | Default `/fixtures/date` (one `GET /fixtures/date/YYYY-MM-DD` per day) |
